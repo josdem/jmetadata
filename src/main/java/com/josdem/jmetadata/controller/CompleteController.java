@@ -39,6 +39,7 @@ import java.util.List;
 import javax.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.asmatron.messengine.annotations.RequestMethod;
 import org.springframework.stereotype.Controller;
 import retrofit2.Response;
@@ -88,7 +89,13 @@ public class CompleteController {
           }
           Album album = musicBrainzService.getAlbumByName(albumName);
           log.info("MusicBrainz Album: {}", album);
-          musicBrainzService.completeYear(metadataList, album);
+          if (album == null) {
+            log.error("Could not get release from MusicBrainz for album: {}", albumName);
+            return ActionResult.ERROR;
+          }
+          if (StringUtils.isNotBlank(album.getDate())) {
+            musicBrainzService.completeYear(metadataList, album);
+          }
           if (album.getCoverArtArchive().isFront()) {
             log.info("Getting cover art");
             var coverArtResponse = coverArtRestService.getRelease(album.getId());
@@ -104,7 +111,7 @@ public class CompleteController {
         }
         return ActionResult.NEW;
       }
-    } catch (IOException ex) {
+    } catch (IOException | BusinessException ex) {
       log.error(ex.getMessage(), ex);
       return ActionResult.ERROR;
     }

@@ -24,6 +24,7 @@ import com.josdem.jmetadata.model.CoverArt
 import com.josdem.jmetadata.model.CoverArtArchive
 import com.josdem.jmetadata.model.Metadata
 import com.josdem.jmetadata.model.MusicBrainzResponse
+import com.josdem.jmetadata.model.Release
 import com.josdem.jmetadata.service.LastfmService
 import com.josdem.jmetadata.service.MusicBrainzService
 import com.josdem.jmetadata.service.RestService
@@ -60,6 +61,10 @@ internal class CompleteControllerTest {
     @Mock private lateinit var call: Call<MusicBrainzResponse?>
 
     @Mock private lateinit var response: Response<MusicBrainzResponse?>
+
+    @Mock private lateinit var musicBrainzResponse: MusicBrainzResponse
+
+    @Mock private lateinit var release: Release
 
     @Mock private lateinit var file: File
 
@@ -198,5 +203,61 @@ internal class CompleteControllerTest {
         val result = completeController.completeAlbumMetadata(metadataList)
 
         assertEquals(ActionResult.NEW, result)
+    }
+
+    @Test
+    fun `should look for cover art when MusicBrainz release has no date`(testInfo: TestInfo) {
+        log.info(testInfo.displayName)
+        val albumName = "Killer Worms (Original Mix)"
+        val metadataList = listOf(metadata)
+        setMusicBrainzRelease(metadataList, albumName)
+        `when`(musicBrainzService.getAlbumByName(albumName)).thenReturn(album)
+        `when`(album.coverArtArchive).thenReturn(coverArtArchive)
+
+        val result = completeController.completeAlbumMetadata(metadataList)
+
+        verify(musicBrainzService, never()).completeYear(metadataList, album)
+        verify(coverArtArchive).isFront
+        assertEquals(ActionResult.NEW, result)
+    }
+
+    @Test
+    fun `should return error when MusicBrainz release is not retrieved`(testInfo: TestInfo) {
+        log.info(testInfo.displayName)
+        val albumName = "Release Not Retrieved"
+        val metadataList = listOf(metadata)
+        setMusicBrainzRelease(metadataList, albumName)
+        `when`(musicBrainzService.getAlbumByName(albumName)).thenReturn(null)
+
+        val result = completeController.completeAlbumMetadata(metadataList)
+
+        assertEquals(ActionResult.ERROR, result)
+    }
+
+    @Test
+    fun `should return error when MusicBrainz service fails`(testInfo: TestInfo) {
+        log.info(testInfo.displayName)
+        val albumName = "MusicBrainz Service Fails"
+        val metadataList = listOf(metadata)
+        setMusicBrainzRelease(metadataList, albumName)
+        `when`(musicBrainzService.getAlbumByName(albumName)).thenThrow(BusinessException("Error getting release"))
+
+        val result = completeController.completeAlbumMetadata(metadataList)
+
+        assertEquals(ActionResult.ERROR, result)
+    }
+
+    private fun setMusicBrainzRelease(
+        metadataList: List<Metadata>,
+        albumName: String,
+    ) {
+        `when`(metadata.album).thenReturn(albumName)
+        `when`(musicBrainzServiceAdapter.canComplete(metadataList)).thenReturn(true)
+        `when`(restService.getReleases("$albumName AND artist:$ARTIST")).thenReturn(call)
+        `when`(call.execute()).thenReturn(response)
+        `when`(response.isSuccessful).thenReturn(true)
+        `when`(response.body()).thenReturn(musicBrainzResponse)
+        `when`(musicBrainzResponse.releases).thenReturn(listOf(release))
+        completeController.restService = restService
     }
 }
