@@ -62,10 +62,10 @@ public class LastFMCompleteServiceImpl implements LastFMCompleteService {
   }
 
   public LastfmAlbum getLastFM(Metadata metadata) throws IOException {
-    if (ApplicationState.lastFmCache.get(metadata.getAlbum()) == null) {
+    if (ApplicationState.lastFmCache.get(getCacheKey(metadata)) == null) {
       var album = lastfmHelper.getAlbum(metadata.getArtist(), metadata.getAlbum());
       if (album != null) {
-        ApplicationState.lastFmCache.put(metadata.getAlbum(), album);
+        ApplicationState.lastFmCache.put(getCacheKey(metadata), album);
       }
     }
     var lastfmAlbum = new LastfmAlbum();
@@ -75,12 +75,16 @@ public class LastFMCompleteServiceImpl implements LastFMCompleteService {
     return lastfmAlbum;
   }
 
+  private String getCacheKey(Metadata metadata) {
+    return metadata.getArtist() + "|" + metadata.getAlbum();
+  }
+
   private void setCoverArt(Metadata metadata, LastfmAlbum lastfmAlbum) throws IOException {
     if (metadata.getCoverArt() != null) {
       return;
     }
     String imageURL = StringUtils.EMPTY;
-    Album album = ApplicationState.lastFmCache.get(metadata.getAlbum());
+    Album album = ApplicationState.lastFmCache.get(getCacheKey(metadata));
     if (album != null) {
       imageURL = album.getImageURL(ImageSize.EXTRALARGE);
     }
@@ -94,7 +98,7 @@ public class LastFMCompleteServiceImpl implements LastFMCompleteService {
     if (!StringUtils.isEmpty(metadata.getGenre()) || StringUtils.isEmpty(metadata.getAlbum())) {
       return;
     }
-    Album album = ApplicationState.lastFmCache.get(metadata.getAlbum());
+    Album album = ApplicationState.lastFmCache.get(getCacheKey(metadata));
     String genre = StringUtils.EMPTY;
     if (album != null) {
       genre = lastfmHelper.getGenre(album);
@@ -112,7 +116,7 @@ public class LastFMCompleteServiceImpl implements LastFMCompleteService {
       return;
     }
     Date release = null;
-    Album album = ApplicationState.lastFmCache.get(metadata.getAlbum());
+    Album album = ApplicationState.lastFmCache.get(getCacheKey(metadata));
     if (album != null) {
       release = album.getReleaseDate();
     }
