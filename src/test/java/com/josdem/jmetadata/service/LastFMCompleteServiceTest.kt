@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mock
+import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
@@ -46,6 +47,9 @@ private const val ARTIST = "Linas"
 private const val ALBUM = "Time Lapse"
 private const val YEAR = "2011"
 private const val GENRE = "Minimal Techno"
+private const val OTHER_ARTIST = "Mark Knight"
+private const val OTHER_GENRE = "House"
+private const val CACHE_KEY = "$ARTIST|$ALBUM"
 
 internal class LastFMCompleteServiceTest {
     private lateinit var service: LastFMCompleteService
@@ -67,6 +71,7 @@ internal class LastFMCompleteServiceTest {
     @BeforeEach
     fun setUp() {
         MockitoAnnotations.openMocks(this)
+        ApplicationState.lastFmCache.clear()
         `when`(lastFMAlbumHelper.getAlbum(ARTIST, ALBUM)).thenReturn(albumLastFM)
         service = LastFMCompleteServiceImpl(imageService, lastFMAlbumHelper)
     }
@@ -148,7 +153,27 @@ internal class LastFMCompleteServiceTest {
         assertEquals(YEAR, result.year)
         assertEquals(GENRE, result.genre)
         assertEquals(image, result.imageIcon)
-        assertEquals(albumLastFM, ApplicationState.lastFmCache[ALBUM])
+        assertEquals(albumLastFM, ApplicationState.lastFmCache[CACHE_KEY])
+    }
+
+    @Test
+    fun `should not reuse an album with the same name from another artist`(testInfo: TestInfo) {
+        log.info(testInfo.displayName)
+        setArtistAndAlbum()
+        `when`(lastFMAlbumHelper.getGenre(albumLastFM)).thenReturn(GENRE)
+        service.getLastFM(metadata)
+
+        val otherAlbumLastFM = mock(Album::class.java)
+        `when`(lastFMAlbumHelper.getAlbum(OTHER_ARTIST, ALBUM)).thenReturn(otherAlbumLastFM)
+        `when`(lastFMAlbumHelper.getGenre(otherAlbumLastFM)).thenReturn(OTHER_GENRE)
+        val otherMetadata = Metadata()
+        otherMetadata.artist = OTHER_ARTIST
+        otherMetadata.album = ALBUM
+
+        val result = service.getLastFM(otherMetadata)
+
+        verify(lastFMAlbumHelper).getAlbum(OTHER_ARTIST, ALBUM)
+        assertEquals(OTHER_GENRE, result.genre)
     }
 
     @Test
@@ -202,7 +227,7 @@ internal class LastFMCompleteServiceTest {
 
         service.getLastFM(metadata)
 
-        assertNull(ApplicationState.lastFmCache[ALBUM])
+        assertNull(ApplicationState.lastFmCache[CACHE_KEY])
     }
 
     private fun setArtistAndAlbum() {
